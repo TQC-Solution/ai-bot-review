@@ -54,6 +54,7 @@ runs:
     # với max-turns (số vòng gọi model) nên báo fail nhầm khi review đã xong.
     # Xem https://github.com/anthropics/claude-code-action/issues/1795
     - name: Run Claude Code Review
+      id: claude-review
       uses: anthropics/claude-code-action@v1
       with:
         claude_code_oauth_token: ${{ inputs.openrouter-api-key }}
@@ -65,3 +66,13 @@ runs:
           --max-turns 100
           --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh api:*)"
           --disallowedTools Edit,Write
+
+    # claude-code-action ẩn nội dung lỗi ("subtype success with is_error:true"),
+    # bước này đọc execution file để in lý do thật: hết quota, token sai, API quá tải...
+    - name: Explain Claude failure
+      if: failure() && steps.install-claude.outputs.path != ''
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        EXECUTION_FILE: ${{ steps.claude-review.outputs.execution_file }}
+      run: python3 "$ACTION_PATH/scripts/report-claude-error.py" || true
