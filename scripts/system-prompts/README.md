@@ -6,20 +6,20 @@ Thư mục này chứa **prompt template** dùng chung cho AI review và script 
 
 - **`review_prompt_vi.txt`** — template tiếng Việt (mặc định)
 - **`review_prompt_en.txt`** — template tiếng Anh (luật nạp vào vẫn bằng tiếng Việt; template EN có phần giải nghĩa nhãn)
-- **`build-prompt.sh`** — lắp prompt cho luồng chính (`action.yml` → `anthropics/claude-code-action`)
+- **`build-prompt.sh`** — lắp prompt cho luồng chính (`action.yml` → `scripts/claude_review.py`)
 
 > ⚠️ Hai template phải **đồng bộ về logic**. Sửa tiêu chí/format ở một file thì sửa tương ứng file còn lại.
 > ⚠️ Template KHÔNG được chứa ký tự `{` `}` ngoài 3 placeholder (luồng Python cũ dùng `str.format`). Nội dung luật được truyền làm giá trị nên chứa ngoặc nhọn thoải mái.
 
 ## Prompt được lắp ráp như thế nào
 
-### Luồng chính — `build-prompt.sh` (Claude Code action)
+### Luồng chính — `build-prompt.sh` (Claude API)
 
 1. Đọc env `STACK`, `RULES_PATH`, `REVIEW_LANGUAGE` từ `action.yml`.
 2. `{coding_stack}` = `stacks/core/*.md` → file `.md` trực tiếp trong các thư mục cha của `STACK` (stack lồng nhau như `nextjs/typescript`) → file `.md` trực tiếp trong `stacks/<STACK>/`.
 3. `{coding_rules}` = mọi file `.md` trong `rules/<RULES_PATH>/` (đệ quy).
-4. `{code_diff}` = câu hướng dẫn Claude tự lấy diff bằng `gh pr diff`; Claude có thể đọc file liên quan trong repo để xác minh trước khi báo lỗi.
-5. Thay placeholder bằng `str.replace` (python3), rồi nối thêm mục "Review Requirements" (inline comment + 1 comment tổng kết, không sửa code).
+4. `{code_diff}` = câu chỉ tới diff trong tin nhắn đầu tiên (`claude_review.py` lấy diff từ GitHub và gắn số dòng); Claude có thể đọc file liên quan trong repo để xác minh trước khi báo lỗi.
+5. Thay placeholder bằng `str.replace` (python3), rồi nối thêm mục "Review Requirements" (nộp qua tool `submit_review`: inline comment + tổng kết).
 
 ### Luồng cũ — `scripts/reviewer/prompt_builder.py` (đang tạm dừng, `REVIEW_PAUSED = True`)
 
@@ -31,7 +31,7 @@ Nạp stack/rules theo cùng thứ tự, thay placeholder bằng `str.format`, n
 | ---------------- | ------------------------------------------------------------- |
 | `{coding_stack}` | `stacks/core/` + thư mục cha + `stacks/<STACK>/`              |
 | `{coding_rules}` | `rules/<RULES_PATH>/` (đệ quy)                                |
-| `{code_diff}`    | Luồng chính: hướng dẫn lấy diff · Luồng cũ: diff/chunk thật   |
+| `{code_diff}`    | Luồng chính: chỉ tới tin nhắn chứa diff · Luồng cũ: diff/chunk thật   |
 
 - `stacks/` = luật **chung** theo công nghệ, dùng lại cho nhiều dự án (CORE + stack).
 - `rules/` = luật **riêng** của dự án: cấu trúc, ranh giới tầng, luật có nhãn, nợ kỹ thuật đã biết. Luật dự án được ưu tiên hơn luật chung.
@@ -78,6 +78,6 @@ Nạp stack/rules theo cùng thứ tự, thay placeholder bằng `str.format`, n
 
 ```bash
 ACTION_PATH=$(pwd) STACK=nextjs/typescript RULES_PATH=base-frontend \
-REVIEW_LANGUAGE=vietnamese GITHUB_OUTPUT=/tmp/out \
-bash scripts/system-prompts/build-prompt.sh && grep '^Source:' /tmp/out
+REVIEW_LANGUAGE=vietnamese GITHUB_OUTPUT=/tmp/out RUNNER_TEMP=/tmp \
+bash scripts/system-prompts/build-prompt.sh && grep '^Source:' /tmp/ai-review-prompt.md
 ```

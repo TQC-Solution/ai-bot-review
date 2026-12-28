@@ -1,8 +1,8 @@
 # AI Code Reviewer
 
-> **🎉 NEW: v5.0 - Cursor Agent SDK!** Review chạy bằng Cursor API key (`CURSOR_API_KEY`). CI vẫn dùng `openrouter-api-key` / `secrets.OPENROUTER_API_KEY` — value phải là key Cursor.
+> **Review gọi thẳng Claude API bằng Anthropic API key** (`scripts/claude_review.py`), không chạy Claude Code nên dùng được Promotional credits của Console. CI vẫn dùng input `openrouter-api-key` và các secret `OPENROUTER_API_KEY*`; value phải là Anthropic API key (`sk-ant-...`), không phải OAuth token từ `claude setup-token`.
 >
-> **⏸️ AI review đang tạm dừng** (`REVIEW_PAUSED = True` trong `scripts/reviewer/config.py`) vì token/quota. Bot chỉ comment thông báo trên PR và **không fail CI**. Bật lại review: set `REVIEW_PAUSED = False` rồi merge `@main`.
+> Các phần nói về Cursor / `scripts/reviewer/` bên dưới mô tả bản Python cũ, `action.yml` không còn chạy.
 
 ## Dự án này làm gì?
 
@@ -11,7 +11,7 @@
 **Chi tiết hơn**:
 
 - Đây là một GitHub Action (tự động chạy khi có PR)
-- Sử dụng Cursor Agent (Cursor API key) để phân tích code bạn viết trong PR
+- Gọi Claude API (Anthropic API key) để phân tích code bạn viết trong PR
 - Kiểm tra theo các quy tắc như Clean Architecture, GetX patterns, chuẩn code...
 - Đưa ra **1 comment tổng hợp** trên PR với các góp ý cụ thể
 
@@ -30,7 +30,7 @@ Bạn nhận được comment:
 ## Features
 
 - ✅ **Cursor Agent SDK**: Gọi Cursor agent local, text-only (không sửa file)
-- ✅ **CI input giữ nguyên**: Vẫn dùng `openrouter-api-key` / `secrets.OPENROUTER_API_KEY` (value là Cursor API key)
+- ✅ **CI input giữ nguyên**: Vẫn dùng `openrouter-api-key` / `secrets.OPENROUTER_API_KEY` (value là Anthropic API key)
 - ✅ **Model fix cứng trong repo**: Không đọc `openrouter-model` từ CI/CD; đổi model ở `scripts/reviewer/config.py`
 - ✅ **Cursor Models**: `composer-2.5` (mặc định)
 - ✅ **Intelligent Chunking**: Automatically splits large PRs (>5 files, >30k chars) into reviewable chunks to ensure complete coverage
@@ -96,10 +96,10 @@ jobs:
         uses: actions/checkout@v4
 
       # Step 2: Chạy AI Code Reviewer action đã được tạo sẵn (TQC-Solution/ai-bot-review)
-      - name: Run Cursor AI Code Reviewer
+      - name: Run AI Code Reviewer
         uses: TQC-Solution/ai-bot-review@main
         with:
-          openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }} # Tên secret giữ nguyên; value phải là Cursor API key
+          openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }} # Tên secret giữ nguyên; value phải là Anthropic API key
           github-token: ${{ secrets.GITHUB_TOKEN }} # GitHub token (giá trị này sẽ được tự động cung cấp bởi GitHub Actions)
           stack: "mobile-ios" # Stack của công nghệ mà dự án sử dụng (giá trị của stack là các folder nằm bên trong scripts/stacks)
           review-language: "vietnamese" # Ngôn ngữ cho comment review: 'vietnamese' hoặc 'english' (mặc định: vietnamese)
@@ -109,13 +109,11 @@ jobs:
 
 ### Bước 3: Lấy API Key và cấu hình
 
-**3.1. Lấy Cursor API Key**
+**3.1. Lấy Anthropic API Key**
 
-1. Vào [Cursor Dashboard → API Keys](https://cursor.com/dashboard/api)
-2. Đăng nhập tài khoản Cursor
-3. Click **"New API Key"** → Tạo API key mới
-4. **Copy key này** (chỉ hiển thị 1 lần, nếu mất phải tạo lại)
-5. Spend/usage xem tại [Cursor Usage](https://cursor.com/dashboard/usage)
+1. Vào [Claude Console](https://platform.claude.com) → **API Keys**
+2. Tạo API key mới và **copy key** (`sk-ant-...`, chỉ hiển thị 1 lần)
+3. Đảm bảo organization còn credit; API tính tiền theo token, xem usage trong Console
 
 **3.2. Lưu API Key vào GitHub Secret**
 
@@ -124,7 +122,7 @@ jobs:
 3. Click nút **"New repository secret"** (hoặc edit secret đã có)
 4. Điền:
    - **Name**: `OPENROUTER_API_KEY` (giữ nguyên tên này, không đổi)
-   - **Value**: Paste **Cursor API key** — không dùng key OpenRouter/Anthropic cũ
+   - **Value**: Paste **Anthropic API key** (`sk-ant-...`) — không dùng key OpenRouter/Cursor hay OAuth token (`sk-ant-oat...`)
 5. Click **"Add secret"**
 
 **3.3. Tạo Pull Request để test**
@@ -176,7 +174,9 @@ Trong file `.github/workflows/ai-review.yml`, phần `with:` có các tham số 
 
 | Tham số              | Bắt buộc?   | Mặc định     | Giải thích                                                       |
 | -------------------- | ----------- | ------------ | ---------------------------------------------------------------- |
-| `openrouter-api-key` | ✅ Bắt buộc | -            | Tên input/secret giữ nguyên. Value phải là Cursor API key        |
+| `openrouter-api-key` | ✅ Bắt buộc | -            | Tên input/secret giữ nguyên. Value phải là Anthropic API key     |
+| `anthropic-workspace-id` | ⭕ Tùy chọn | -        | Workspace ID (`wrkspc_...`). Bắt buộc nếu API key ở cấp organization |
+| `model` | ⭕ Tùy chọn | `claude-sonnet-5-5` | Claude model dùng để review |
 | `github-token`       | ✅ Bắt buộc | -            | Token GitHub (dùng `${{ secrets.GITHUB_TOKEN }}` - tự động có)   |
 | `stack`              | ✅ Bắt buộc | -            | Đường dẫn đến thư mục chứa các file .md stack công nghệ          |
 | `rules-path`         | ✅ Bắt buộc | -            | Đường dẫn đến thư mục chứa các file .md rules review             |
@@ -702,34 +702,15 @@ _PR này được review theo 3 phần do kích thước lớn._
 
 ## Xử lý lỗi (Troubleshooting)
 
-### ❌ Lỗi: "API key is not set"
+### ❌ Lỗi: API key không hợp lệ (401/403)
 
-**Nguyên nhân**: Chưa thêm API key vào GitHub Secrets
+**Nguyên nhân**: Chưa có secret, key sai/bị thu hồi, hoặc secret vẫn chứa OAuth token (`sk-ant-oat...`)
 
-**Cách fix**:
+**Cách fix**: Lấy key tại [Claude Console](https://platform.claude.com), cập nhật đúng secret mà workflow truyền vào `openrouter-api-key`. Lưu ý secret ở cấp repo ghi đè secret cùng tên ở cấp organization.
 
-1. Vào repo → Settings → Secrets and variables → Actions
-2. Thêm / cập nhật secret tên `OPENROUTER_API_KEY`
-3. Paste **Cursor API key** vào
+### ❌ Lỗi: hết credit / billing
 
-### ❌ Lỗi: "Invalid API key" / AuthenticationError
-
-**Nguyên nhân**: API key sai, hết hạn, hoặc vẫn đang dùng key OpenRouter/Anthropic cũ
-
-**Cách fix**:
-
-1. Lấy key tại [Cursor Dashboard → API Keys](https://cursor.com/dashboard/api)
-2. Đảm bảo tên secret là **chính xác**: `OPENROUTER_API_KEY`
-3. Value phải là Cursor API key, không phải `sk-or-v1-` hay `sk-ant-`
-
-### ❌ Lỗi: hết usage / RateLimitError
-
-**Nguyên nhân**: Hết hạn mức Cursor hoặc gọi quá nhiều
-
-**Cách fix**:
-
-- Kiểm tra [Cursor Usage](https://cursor.com/dashboard/usage)
-- Đợi rồi re-run job (action tự động retry)
+**Cách fix**: Nạp credit hoặc kiểm tra Billing trong [Claude Console](https://platform.claude.com), rồi re-run job.
 
 ### ⚠️ Cảnh báo: "PR diff is empty"
 
@@ -739,12 +720,12 @@ _PR này được review theo 3 phần do kích thước lớn._
 
 ### ⏱️ Lỗi: "Rate limit exceeded"
 
-**Nguyên nhân**: Gọi API quá nhiều lần, hoặc Cursor đang rate-limit
+**Nguyên nhân**: Gọi API quá nhiều lần, hoặc chạm rate limit của organization trên Anthropic API
 
 **Cách fix**:
 
-- Đợi 1-2 phút rồi thử lại (action tự động retry)
-- Kiểm tra usage tại [Cursor Usage](https://cursor.com/dashboard/usage)
+- Đợi vài phút rồi re-run job
+- Kiểm tra Limits và usage trong [Claude Console](https://platform.claude.com)
 
 ### 🤔 Lỗi: "AI says file doesn't exist" hoặc "Missing code review"
 
@@ -772,24 +753,9 @@ Contributions welcome! Please open an issue or PR.
 
 Built with:
 
-- [Cursor Python SDK](https://cursor.com/docs/sdk/python) - Agent SDK
+- [Anthropic Python SDK](https://github.com/anthropics/anthropic-sdk-python) - gọi Claude API
 - [GitHub Actions](https://github.com/features/actions)
 
-## Migration sang Cursor API key
+## Migration sang Anthropic API key
 
-Workflow YAML **không cần đổi** tên input/secret:
-
-```yaml
-- uses: TQC-Solution/ai-bot-review@main
-  with:
-    openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
-    github-token: ${{ secrets.GITHUB_TOKEN }}
-    openrouter-model: "google/gemini-3.1-flash-lite" # bị bỏ qua
-```
-
-**Chỉ cần làm:**
-
-1. Tạo API key tại [Cursor Dashboard → API Keys](https://cursor.com/dashboard/api)
-2. Cập nhật GitHub Secret `OPENROUTER_API_KEY` — thay value bằng Cursor API key
-3. Xem usage tại [Cursor Usage](https://cursor.com/dashboard/usage)
-4. Model đang dùng: `composer-2.5` (sửa trong `scripts/reviewer/config.py` nếu muốn đổi)
+Workflow YAML **không cần đổi** tên input/secret. Chỉ cần thay value của secret đang truyền vào `openrouter-api-key` bằng Anthropic API key (`sk-ant-...`).

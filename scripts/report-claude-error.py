@@ -2,7 +2,7 @@
 """In lý do thật khi bước "Run Claude Code Review" fail.
 
 claude-code-action ẩn nội dung lỗi, chỉ báo "subtype success with is_error:true".
-Lý do thật (hết quota, token sai, API quá tải...) nằm trong execution file.
+Lý do thật (hết credit, API key sai, API quá tải...) nằm trong execution file.
 Script chỉ in thông báo lỗi, KHÔNG in hội thoại vì có thể chứa code/secret.
 Luôn thoát mã 0: job đã fail sẵn, bước này chỉ để giải thích.
 """
@@ -17,14 +17,14 @@ MAX_LEN = 500
 CAUSES = [
     ({401, 403}, {"authentication_failed", "oauth_org_not_allowed"},
      r"invalid (bearer token|api key|authentication)|authentication|oauth token|/login|not logged in",
-     "Token Claude không hợp lệ hoặc hết hạn",
-     "Chạy `claude setup-token`, cập nhật secret CLAUDE_CODE_OAUTH_TOKEN rồi re-run."),
+     "Anthropic API key không hợp lệ hoặc đã bị thu hồi",
+     "Kiểm tra key (sk-ant-api...) tại https://platform.claude.com, cập nhật secret truyền vào openrouter-api-key rồi re-run."),
     ({402}, {"billing_error"}, r"credit balance|billing",
-     "Lỗi thanh toán/credit của tài khoản Claude",
-     "Kiểm tra gói và thanh toán của tài khoản gắn với token."),
+     "Lỗi thanh toán/credit của tài khoản Anthropic API",
+     "Nạp credit hoặc kiểm tra Billing của organization gắn với API key tại https://platform.claude.com."),
     ({429}, {"rate_limit"}, r"hit your .*limit|limit reached|usage limit|rate.?limit",
-     "Tài khoản Claude hết quota hoặc bị rate limit",
-     "Chờ tới giờ reset (nếu có trong thông báo) rồi bấm Re-run failed jobs."),
+     "Anthropic API bị rate limit hoặc chạm giới hạn sử dụng",
+     "Chờ vài phút rồi bấm Re-run failed jobs; nếu lặp lại, kiểm tra Limits tại https://platform.claude.com."),
     ({500, 502, 503, 504, 529}, {"server_error", "overloaded"}, r"overloaded|internal server error",
      "API Claude quá tải hoặc gặp sự cố",
      "Chờ vài phút rồi re-run; xem https://status.claude.com."),
